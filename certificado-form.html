@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gerar Certificado</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #ffffff;
+    --primary: #4f46e5;
+    --primary-dark: #4338ca;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --error: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 24px;
+  }
+  .card {
+    background: var(--card);
+    width: 100%;
+    max-width: 420px;
+    border-radius: 16px;
+    padding: 36px 32px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 6px;
+    color: var(--text);
+  }
+  p.subtitle {
+    margin: 0 0 28px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .field { margin-bottom: 18px; }
+  input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-size: 15px;
+    color: var(--text);
+    transition: border-color 0.15s ease;
+  }
+  input:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+  .error-msg {
+    color: var(--error);
+    font-size: 12px;
+    margin-top: 4px;
+    min-height: 16px;
+  }
+  button {
+    width: 100%;
+    padding: 13px;
+    margin-top: 8px;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  button:hover { background: var(--primary-dark); }
+  button:active { transform: scale(0.98); }
+  button:disabled {
+    background: #a5a6f5;
+    cursor: not-allowed;
+  }
+  .status {
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 14px;
+    min-height: 16px;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>Receber certificado</h1>
+  <p class="subtitle">Preencha seus dados para gerar seu certificado.</p>
+
+  <form id="certForm" novalidate>
+    <div class="field">
+      <label for="nome">Nome completo</label>
+      <input type="text" id="nome" name="nome" placeholder="Seu nome completo" required>
+      <div class="error-msg" id="erroNome"></div>
+    </div>
+
+    <div class="field">
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" placeholder="seu@email.com" required>
+      <div class="error-msg" id="erroEmail"></div>
+    </div>
+
+    <div class="field">
+      <label for="telefone">Telefone</label>
+      <input type="tel" id="telefone" name="telefone" placeholder="(11) 99999-9999" required>
+      <div class="error-msg" id="erroTelefone"></div>
+    </div>
+
+    <div class="field">
+      <label for="senha">Senha</label>
+      <input type="password" id="senha" name="senha" placeholder="Digite a senha" required>
+      <div class="error-msg" id="erroSenha"></div>
+    </div>
+
+    <button type="submit" id="btnEnviar">Enviar</button>
+    <div class="status" id="statusMsg"></div>
+  </form>
+</div>
+
+<script>
+(function () {
+  // === CONFIGURAÇÃO ===
+  var WEBHOOK_URL = "https://corrigeai.app.n8n.cloud/webhook-test/a34936f7-a731-4e5e-890e-24e0126642cc";
+  var CERT_BASE_URL = "https://img1.niftyimages.com/v0qh/erhp/lcyf";
+  var SENHA_CORRETA = "2026";
+
+  var form = document.getElementById("certForm");
+  var btn = document.getElementById("btnEnviar");
+  var statusMsg = document.getElementById("statusMsg");
+
+  function getDataCertificadoBrasilia() {
+    // Formata a data/hora atual no fuso de Brasília (America/Sao_Paulo) como DD/MM/AAAA
+    var formatter = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric"
+    });
+    return formatter.format(new Date()); // ex: 17/08/2026
+  }
+
+  function validarEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+
+  function limparErros() {
+    document.getElementById("erroNome").textContent = "";
+    document.getElementById("erroEmail").textContent = "";
+    document.getElementById("erroTelefone").textContent = "";
+    document.getElementById("erroSenha").textContent = "";
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    limparErros();
+
+    var nome = document.getElementById("nome").value.trim();
+    var email = document.getElementById("email").value.trim();
+    var telefone = document.getElementById("telefone").value.trim();
+    var senha = document.getElementById("senha").value.trim();
+
+    var valido = true;
+    if (!nome) {
+      document.getElementById("erroNome").textContent = "Informe seu nome.";
+      valido = false;
+    }
+    if (!email || !validarEmail(email)) {
+      document.getElementById("erroEmail").textContent = "Informe um email válido.";
+      valido = false;
+    }
+    if (!telefone) {
+      document.getElementById("erroTelefone").textContent = "Informe seu telefone.";
+      valido = false;
+    }
+    if (!senha) {
+      document.getElementById("erroSenha").textContent = "Informe a senha.";
+      valido = false;
+    }
+    if (!valido) return;
+
+    // Verifica a senha antes de qualquer envio ou redirect
+    if (senha !== SENHA_CORRETA) {
+      document.getElementById("erroSenha").textContent = "Senha incorreta.";
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Enviando...";
+    statusMsg.textContent = "";
+
+    var dataCertificado = getDataCertificadoBrasilia();
+
+    // Monta a URL final do certificado com as merge tags substituídas
+    var certUrl = CERT_BASE_URL
+      + "?datacertificado=" + encodeURIComponent(dataCertificado)
+      + "&name=" + encodeURIComponent(nome);
+
+    // Envia os dados do formulário para o webhook (não bloqueia o redirect)
+    var payload = {
+      nome: nome,
+      email: email,
+      telefone: telefone,
+      datacertificado: dataCertificado,
+      timestamp_envio: new Date().toISOString()
+    };
+
+    fetch(WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).catch(function (err) {
+      console.error("Falha ao enviar para o webhook:", err);
+    }).finally(function () {
+      // Redireciona assim que o envio termina (sucesso ou falha)
+      window.location.href = certUrl;
+    });
+
+    // Failsafe: garante o redirect mesmo se o fetch travar por algum motivo
+    setTimeout(function () {
+      window.location.href = certUrl;
+    }, 2500);
+  });
+})();
+</script>
+
+</body>
+</html>
